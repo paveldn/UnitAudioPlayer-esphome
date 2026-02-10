@@ -1,0 +1,81 @@
+# Compilation test config for unit_audio_player external component.
+#
+# This file is intended to mirror ESPHome-style component compile tests.
+
+esphome:
+  name: uap_test_compile
+  friendly_name: "Unit Audio Player compile test"
+
+esp32:
+  board: esp32dev
+
+logger:
+
+wifi:
+  ssid: "test"
+  password: "testtesttest"
+
+api:
+
+ota:
+  - platform: esphome
+
+external_components:
+  - source:
+      type: local
+      path: ../../../components
+
+uart:
+  id: player_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 9600
+
+unit_audio_player:
+  id: audio_player
+  uart_id: player_uart
+  assume_finished_timeout: 2s
+  polling:
+    enabled: true
+    interval: 2s
+    min_command_interval: 500ms
+    boot_delay: 3s
+    queries:
+      - play_status
+      - current_track
+      - total_tracks
+      - volume
+      - loop_mode
+      - online_devices
+  on_finished_playback:
+    - logger.log:
+        format: "UAP finished"
+        level: INFO
+
+button:
+  - platform: template
+    name: "UAP: Play"
+    on_press:
+      - unit_audio_player.play:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Track 1"
+    on_press:
+      - unit_audio_player.play_track:
+          id: audio_player
+          track: 1
+
+  - platform: template
+    name: "UAP: Volume 10"
+    on_press:
+      - unit_audio_player.set_volume:
+          id: audio_player
+          volume: 10
+
+  - platform: template
+    name: "UAP: Loop all"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: ALL_LOOP

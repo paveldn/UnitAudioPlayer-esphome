@@ -1,0 +1,308 @@
+esphome:
+  name: uap_test
+  friendly_name: "Night light + doorbell (AudioPlayer test)"
+  comment: "Unit Audio Player (N9301) exhaustive test config"
+
+esp32:
+  board: esp32-c6-devkitc-1
+  framework:
+    type: esp-idf
+
+bluetooth_proxy:
+
+logger:
+  level: DEBUG
+
+api:
+
+ota:
+  - platform: esphome
+
+web_server:
+
+captive_portal:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ap_timeout: 5min
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+uart:
+  id: player_port
+  rx_pin: GPIO1
+  tx_pin: GPIO2
+  baud_rate: 9600
+  debug:
+    direction: BOTH
+    dummy_receiver: false
+    after:
+      timeout: 50ms
+    sequence:
+      - lambda: UARTDebug::log_hex(direction, bytes, ' ');
+
+# Unit Audio Player component under test
+unit_audio_player:
+  id: audio_player
+  uart_id: player_port
+  on_finished_playback:
+    - logger.log:
+        format: "UAP: finished playback trigger fired"
+        level: INFO
+
+text:
+  - platform: template
+    id: packet_content
+    name: "UAP: Custom hex payload (without checksum)"
+    optimistic: true
+    min_length: 0
+    max_length: 100
+    mode: text
+
+button:
+  - platform: restart
+    name: Restart device
+
+  # --- Component actions (recommended)
+  - platform: template
+    name: "UAP: Play"
+    on_press:
+      - unit_audio_player.play:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Pause"
+    on_press:
+      - unit_audio_player.pause:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Stop"
+    on_press:
+      - unit_audio_player.stop:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Previous"
+    on_press:
+      - unit_audio_player.previous:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Next"
+    on_press:
+      - unit_audio_player.next:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Track 1"
+    on_press:
+      - unit_audio_player.play_track:
+          id: audio_player
+          track: 1
+
+  - platform: template
+    name: "UAP: Track 2"
+    on_press:
+      - unit_audio_player.play_track:
+          id: audio_player
+          track: 2
+
+  - platform: template
+    name: "UAP: Volume 0"
+    on_press:
+      - unit_audio_player.set_volume:
+          id: audio_player
+          volume: 0
+
+  - platform: template
+    name: "UAP: Volume 15"
+    on_press:
+      - unit_audio_player.set_volume:
+          id: audio_player
+          volume: 15
+
+  - platform: template
+    name: "UAP: Volume 30"
+    on_press:
+      - unit_audio_player.set_volume:
+          id: audio_player
+          volume: 30
+
+  - platform: template
+    name: "UAP: Volume up"
+    on_press:
+      - unit_audio_player.volume_up:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Volume down"
+    on_press:
+      - unit_audio_player.volume_down:
+          id: audio_player
+
+  - platform: template
+    name: "UAP: Loop ALL_LOOP"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: ALL_LOOP
+
+  - platform: template
+    name: "UAP: Loop SINGLE_LOOP"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: SINGLE_LOOP
+
+  - platform: template
+    name: "UAP: Loop FOLDER_LOOP"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: FOLDER_LOOP
+
+  - platform: template
+    name: "UAP: Loop SHUFFLE"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: SHUFFLE
+
+  - platform: template
+    name: "UAP: Loop SINGLE_STOP"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: SINGLE_STOP
+
+  - platform: template
+    name: "UAP: Loop SEQUENTIAL_STOP"
+    on_press:
+      - unit_audio_player.set_loop_mode:
+          id: audio_player
+          mode: SEQUENTIAL_STOP
+
+  # --- Raw UART reference commands (matches the PDF / M5 library)
+  - platform: template
+    name: "RAW: Query status (04 00)"
+    on_press:
+      - uart.write: [0x04, 0xFB, 0x01, 0x00, 0x00]
+
+  - platform: template
+    name: "RAW: Query devices online (04 08)"
+    on_press:
+      - uart.write: [0x04, 0xFB, 0x01, 0x08, 0x08]
+
+  - platform: template
+    name: "RAW: Query total tracks (04 0D)"
+    on_press:
+      - uart.write: [0x04, 0xFB, 0x01, 0x0D, 0x0D]
+
+  - platform: template
+    name: "RAW: Query current track (04 0E)"
+    on_press:
+      - uart.write: [0x04, 0xFB, 0x01, 0x0E, 0x0E]
+
+  - platform: template
+    name: "RAW: Query volume (06 00)"
+    on_press:
+      - uart.write: [0x06, 0xF9, 0x01, 0x00, 0x00]
+
+  - platform: template
+    name: "RAW: Query loop mode (0B 00)"
+    on_press:
+      - uart.write: [0x0B, 0xF4, 0x01, 0x00, 0x00]
+
+  # --- Custom raw payload helper
+  - platform: template
+    name: "RAW: Send custom hex payload (append checksum)"
+    on_press:
+      - lambda: |-
+          std::vector<uint8_t> data;
+          std::string input = id(packet_content).state;
+          if (input.empty()) {
+            ESP_LOGE("UAP_RAW", "Input is empty");
+            return;
+          }
+
+          uint8_t checksum = 0;
+          // NOTE: this mutates a copy to safely use strtok
+          char buf[256];
+          snprintf(buf, sizeof(buf), "%s", input.c_str());
+
+          char *token = strtok(buf, " ");
+          while (token != nullptr) {
+            if ((strlen(token) != 2) || !isxdigit(token[0]) || !isxdigit(token[1])) {
+              ESP_LOGE("UAP_RAW", "Wrong token: %s", token);
+              return;
+            }
+            uint8_t val = strtoul(token, nullptr, 16);
+            data.push_back(val);
+            checksum += val;
+            token = strtok(nullptr, " ");
+          }
+          data.push_back(checksum);
+          id(player_port).write_array(data.data(), data.size());
+
+# Keep the same LEDs / button hardware from your original config
+light:
+  - platform: esp32_rmt_led_strip
+    rgb_order: GRB
+    pin: GPIO20
+    num_leds: 1
+    chipset: WS2812
+    is_rgbw: true
+    id: m5stack_led
+    name: "Status led"
+    icon: "mdi:led-outline"
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Button"
+    id: m5stack_button
+    pin:
+      number: GPIO9
+      inverted: true
+    entity_category: diagnostic
+
+switch:
+  - platform: gpio
+    pin: GPIO19
+    name: "Status led switch"
+    restore_mode: ALWAYS_OFF
+    internal: true
+  - platform: gpio
+    pin: GPIO7
+    name: "On board LED"
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+text_sensor:
+  - platform: version
+    name: ESPHome Version
+    hide_timestamp: true
+    entity_category: diagnostic
+
+sensor:
+  - platform: internal_temperature
+    name: Internal Temperature
+    entity_category: diagnostic
+  - platform: uptime
+    name: Uptime
+    entity_category: diagnostic
+    unit_of_measurement: "h"
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x / 3600.0;
+  - platform: wifi_signal
+    name: WiFi Signal
+    update_interval: 120s
+    entity_category: diagnostic
